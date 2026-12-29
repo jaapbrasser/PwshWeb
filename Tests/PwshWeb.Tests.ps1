@@ -324,3 +324,64 @@ Describe 'Directory listing links' {
         $script:RootPage | Should -Not -Match '</tr>[ \t]*<tr>'
     }
 }
+
+Describe 'Custom Formatting' {
+    BeforeAll {
+        $ModulePath = Join-Path -Path $PSScriptRoot -ChildPath '..' | Join-Path -ChildPath 'PwshWeb' | Join-Path -ChildPath 'pwshweb.psd1'
+        Import-Module -Name $ModulePath -Force
+    }
+
+    It 'Should reference PwshWeb.Format.ps1xml in the module manifest' {
+        $manifestPath = Join-Path -Path $PSScriptRoot -ChildPath '..' | Join-Path -ChildPath 'PwshWeb' | Join-Path -ChildPath 'pwshweb.psd1'
+        $manifest = Test-ModuleManifest -Path $manifestPath -ErrorAction Stop
+        $formatNames = @($manifest.ExportedFormatFiles | ForEach-Object { [System.IO.Path]::GetFileName($_) })
+        $formatNames | Should -Contain 'PwshWeb.Format.ps1xml'
+    }
+
+    It 'Should format PwshWeb.ServerJob as a table with Port, Uri, Path, State, StartTime, and Job Id' {
+        $fakeJob = [PSCustomObject]@{ Id = 42 }
+        $serverJob = [PSCustomObject]@{
+            PSTypeName = 'PwshWeb.ServerJob'
+            Job        = $fakeJob
+            Port       = 8080
+            Path       = 'C:\Website'
+            Uri        = 'http://localhost:8080/'
+            State      = 'Running'
+            StartTime  = [datetime]'2026-12-29T12:00:00'
+        }
+
+        $rendered = ($serverJob | Format-Table | Out-String -Width 220)
+        $rendered | Should -Match 'Port'
+        $rendered | Should -Match 'Uri'
+        $rendered | Should -Match 'Path'
+        $rendered | Should -Match 'State'
+        $rendered | Should -Match 'StartTime'
+        $rendered | Should -Match 'Job Id'
+        $rendered | Should -Match '8080'
+        $rendered | Should -Match 'http://localhost:8080/'
+        $rendered | Should -Match '42'
+    }
+
+    It 'Should format PwshWeb.ServerInfo as a table with Port, Uri, Path, and State while hiding Listener' {
+        $serverInfo = [PSCustomObject]@{
+            PSTypeName = 'PwshWeb.ServerInfo'
+            Port       = 9000
+            Path       = 'C:\Docs'
+            Uri        = 'http://localhost:9000/'
+            State      = 'Running'
+            StartTime  = [datetime]'2026-12-29T12:00:00'
+            RunspaceId = '00000000-0000-0000-0000-000000000000'
+            Listener   = 'RAW_LISTENER_SENTINEL'
+        }
+
+        $rendered = ($serverInfo | Format-Table | Out-String -Width 220)
+        $rendered | Should -Match 'Port'
+        $rendered | Should -Match 'Uri'
+        $rendered | Should -Match 'Path'
+        $rendered | Should -Match 'State'
+        $rendered | Should -Match '9000'
+        $rendered | Should -Match 'http://localhost:9000/'
+        $rendered | Should -Not -Match 'Listener'
+        $rendered | Should -Not -Match 'RAW_LISTENER_SENTINEL'
+    }
+}

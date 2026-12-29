@@ -115,7 +115,7 @@ None. You cannot pipe input to `Start-PwshWeb`.
 
 ### PwshWeb.ServerJob
 
-When the `-AsJob` parameter is specified, the cmdlet returns a `PwshWeb.ServerJob` object with the following properties:
+When the `-AsJob` parameter is specified, the cmdlet returns a `PwshWeb.ServerJob` object (formatted by default as a table showing `Port`, `Uri`, `Path`, `State`, `StartTime`, and `Job Id`) with the following properties:
 
 | Property | Type | Description |
 |----------|------|-------------|
@@ -125,6 +125,10 @@ When the `-AsJob` parameter is specified, the cmdlet returns a `PwshWeb.ServerJo
 | State | String | The server state (Running, Starting) |
 | StartTime | DateTime | When the server started |
 | Job | Job | The PowerShell background job object |
+
+### PwshWeb.ServerInfo
+
+When run in the current session without `-AsJob`, the cmdlet emits a `PwshWeb.ServerInfo` object at startup (formatted by default as a table showing `Port`, `Uri`, `Path`, and `State`, keeping `Listener` hidden from the default table view).
 
 ## Notes
 
