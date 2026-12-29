@@ -59,7 +59,7 @@ The directory to serve files from. Defaults to the current directory.
 | Accept pipeline input | False |
 | Accept wildcard characters | False |
 
-The path must exist and be a directory.
+The path must exist and be a directory. The server treats the root and requested paths literally, so `Start-PwshWeb -Path './archive[1]'` can serve a file named `report[1].txt` without escaping the brackets in PowerShell.
 
 ### -MimeType
 

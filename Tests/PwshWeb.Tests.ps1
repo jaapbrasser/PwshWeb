@@ -13,6 +13,11 @@ BeforeAll {
     'Hello World' | Out-File -FilePath (Join-Path -Path $TestPath -ChildPath 'index.html') -Encoding UTF8
     '{"test": true}' | Out-File -FilePath (Join-Path -Path $TestPath -ChildPath 'data.json') -Encoding UTF8
     'Test content' | Out-File -FilePath (Join-Path -Path $TestPath -ChildPath 'readme.txt') -Encoding UTF8
+    'Bracketed report' | Set-Content -LiteralPath (Join-Path $TestPath 'report[1].txt') -Encoding UTF8
+
+    $Archive = Join-Path $TestPath 'archive[1]'
+    New-Item -Path $Archive -ItemType Directory -Force | Out-Null
+    'Archived' | Set-Content -LiteralPath (Join-Path $Archive 'entry.txt') -Encoding UTF8
 
     # Create subdirectory
     $SubDir = Join-Path -Path $TestPath -ChildPath 'subdir'
@@ -56,6 +61,10 @@ Describe 'Start-PwshWeb' {
 
         It 'Should accept existing paths' {
             { Start-PwshWeb -Path $TestPath -WhatIf } | Should -Not -Throw
+        }
+
+        It 'Should accept a root directory with brackets in its name' {
+            { Start-PwshWeb -Path $Archive -WhatIf } | Should -Not -Throw
         }
     }
 
@@ -147,6 +156,29 @@ Describe 'Start-PwshWeb' {
             $response = Invoke-WebRequest -Uri "http://localhost:$TestPort/readme.txt" -UseBasicParsing -TimeoutSec 5
             $response.StatusCode | Should -Be 200
             $response.Content | Should -Match 'Test content'
+        }
+
+        It 'Should serve a file with brackets in its name' {
+            $response = Invoke-WebRequest -Uri "http://localhost:$TestPort/report%5B1%5D.txt" -UseBasicParsing -TimeoutSec 5
+            $response.StatusCode | Should -Be 200
+            $response.Content | Should -Match 'Bracketed report'
+        }
+
+        It 'Should list a directory with brackets in its name' {
+            $response = Invoke-WebRequest -Uri "http://localhost:$TestPort/archive%5B1%5D/" -UseBasicParsing -TimeoutSec 5
+            $response.StatusCode | Should -Be 200
+            $response.Content | Should -Match 'entry\.txt'
+        }
+
+        It 'Should return 404 instead of expanding an asterisk in a file name' {
+            try {
+                $response = Invoke-WebRequest -Uri "http://localhost:$TestPort/report*.txt" -UseBasicParsing -TimeoutSec 5
+                $statusCode = $response.StatusCode
+            }
+            catch {
+                $statusCode = [int]$_.Exception.Response.StatusCode
+            }
+            $statusCode | Should -Be 404
         }
 
         It 'Should return 404 for non-existent files' {
