@@ -13,6 +13,7 @@
 
 .PARAMETER Path
     The directory to serve files from. Defaults to the current directory.
+    The directory and requested file names are treated as literal paths.
 
 .PARAMETER AsJob
     Run the web server as a background job.
@@ -53,7 +54,7 @@ function Start-PwshWeb {
         [Parameter(Position = 1, ParameterSetName = 'Default')]
         [Parameter(Position = 1, ParameterSetName = 'AsJob')]
         [ValidateScript({
-            if (-not (Test-Path -Path $_ -PathType Container)) {
+            if (-not (Test-Path -LiteralPath $_ -PathType Container)) {
                 throw "Path '$_' does not exist or is not a directory."
             }
             $true
@@ -69,7 +70,7 @@ function Start-PwshWeb {
     )
 
     begin {
-        $resolvedPath = (Resolve-Path -Path $Path).Path
+        $resolvedPath = (Resolve-Path -LiteralPath $Path).Path
         $uri = "http://localhost:$Port/"
     }
 
@@ -130,7 +131,7 @@ function Get-DirectoryListing {
     }
 
     # List directories first
-    Get-ChildItem -Path $Path -Directory -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+    Get-ChildItem -LiteralPath $Path -Directory -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
         $name = [System.Net.WebUtility]::HtmlEncode($_.Name)
         $url = if ([string]::IsNullOrEmpty($RequestPath)) { $_.Name } else { "$RequestPath/$($_.Name)" }
         $modified = $_.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')
@@ -138,7 +139,7 @@ function Get-DirectoryListing {
     }
 
     # Then list files
-    Get-ChildItem -Path $Path -File -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+    Get-ChildItem -LiteralPath $Path -File -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
         $name = [System.Net.WebUtility]::HtmlEncode($_.Name)
         $url = if ([string]::IsNullOrEmpty($RequestPath)) { $_.Name } else { "$RequestPath/$($_.Name)" }
         $size = Format-FileSize -Size $_.Length
@@ -296,20 +297,20 @@ function Get-ContentType {
                     Write-Verbose "[$runspaceId] $($request.HttpMethod) $($request.Url)" -Verbose:$($VerbosePreference -eq 'Continue')
 
                     try {
-                        if (Test-Path -Path $localPath -PathType Container) {
+                        if (Test-Path -LiteralPath $localPath -PathType Container) {
                             # Check for index files
                             $indexFiles = @('index.html', 'index.htm')
                             $indexPath = $null
                             foreach ($index in $indexFiles) {
                                 $potentialIndex = Join-Path -Path $localPath -ChildPath $index
-                                if (Test-Path -Path $potentialIndex -PathType Leaf) {
+                                if (Test-Path -LiteralPath $potentialIndex -PathType Leaf) {
                                     $indexPath = $potentialIndex
                                     break
                                 }
                             }
                             if ($indexPath) {
                                 # Serve the index file
-                                $fileInfo = Get-Item -Path $indexPath
+                                $fileInfo = Get-Item -LiteralPath $indexPath
                                 $contentType = Get-ContentType -Extension $fileInfo.Extension -CustomMimeTypes $CustomMimeTypes
                                 $fileBytes = [System.IO.File]::ReadAllBytes($indexPath)
                                 $response.ContentType = $contentType
@@ -324,9 +325,9 @@ function Get-ContentType {
                                 $response.OutputStream.Write($buffer, 0, $buffer.Length)
                             }
                         }
-                        elseif (Test-Path -Path $localPath -PathType Leaf) {
+                        elseif (Test-Path -LiteralPath $localPath -PathType Leaf) {
                             # Serve file
-                            $fileInfo = Get-Item -Path $localPath
+                            $fileInfo = Get-Item -LiteralPath $localPath
                             $contentType = Get-ContentType -Extension $fileInfo.Extension -CustomMimeTypes $CustomMimeTypes
                             $fileBytes = [System.IO.File]::ReadAllBytes($localPath)
                             $response.ContentType = $contentType
